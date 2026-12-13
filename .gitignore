@@ -1,0 +1,32 @@
+# macOS / OS
+.DS_Store
+Thumbs.db
+
+# Environment & Secrets (NEVER commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+.coverage
+htmlcov/
+
+# Local databases / logs / IDE
+*.sqlite
+*.sqlite3
+*.db
+*.log
+.vscode/
+.idea/
