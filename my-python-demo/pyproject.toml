@@ -3,11 +3,9 @@ name = "my-python-demo"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-authors = [
-    { name = "LGD_Sunday", email = "12055071971@qq.com" }
-]
+authors = [{ name = "LGD_Sunday", email = "12055071971@qq.com" }]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["pydantic>=2.14.4"]
 
 [project.scripts]
 my-python-demo = "my_python_demo:main"
@@ -15,3 +13,17 @@ my-python-demo = "my_python_demo:main"
 [build-system]
 requires = ["uv_build>=0.13.15,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pyright>=1.1.414", "pytest>=9.2.0", "ruff>=0.17.7"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
