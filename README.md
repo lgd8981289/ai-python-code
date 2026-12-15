@@ -1,10 +1,12 @@
 # 《面向 AI 时代的 Python 后端工程课》配套代码仓库
 
-本仓库是《面向 AI 时代的 Python 后端工程课》的配套可运行源码仓。课程定位为面向 AI 写代码时代的 Python 后端复杂生产场景实战课，全套共 8 章 60 篇微信公众号纯图文。课程跳过零基础语法，按“前两章独立对照实验 + 第 3～8 章企业级单一主项目渐进演进”组织：前两章打通工程规范与异步并发底层机制，第 3～8 章围绕多租户 AI 服务中台与异步知识后端 `AI Service Hub` 逐步迭代至生产部署与排障压测。
+本仓库是《面向 AI 时代的 Python 后端工程课》的配套可运行源码仓。课程定位为面向 AI 写代码时代的 Python 后端复杂生产场景实战课，全套共 8 章 59 篇微信公众号纯图文。课程跳过零基础语法，自 `1.2` 起按“每章目录 → 每小节独立可跑目录”组织（`第X章/0Y-英文短名/`，第 3～8 章围绕 `AI Service Hub` 按小节快照目录渐进演进，想跑哪一节直接 `cd` 进去即可，无需手动切 Git Tag）。
+
+> 注：`my-python-demo/` 与 `ch01-modern-python/` 为第 1 篇（`1.1`）已发布文章保留的兼容目录。
 
 ## 关注公众号获取完整图文课程
 
-全套 60 篇配套图文教程、生产事故排除推理过程、实验复盘与代码更新通知均发布在微信公众号「程序员Sunday」。
+全套 59 篇配套图文教程、生产事故排除推理过程、实验复盘与代码更新通知均发布在微信公众号「程序员Sunday」。
 
 ![微信搜一搜 程序员Sunday](assets/wechat-sunday.jpg)
 
@@ -14,21 +16,23 @@
 
 | 目录 | 对应章节 | 工程定位 | 当前状态 |
 | :--- | :--- | :--- | :--- |
-| `my-python-demo/` | 第 1 章（1.1） | 从零执行 `uv init --python 3.12` 初始化项目的最小演示模板，入口为 `my-python-demo/src/my_python_demo/__init__.py` | 已就绪 |
-| `ch01-modern-python/` | 第 1 章（1.1～1.6） | 现代 Python 工程规范与底层机制对照实验（`uv`、`Ruff`、`Pyright`、`Pydantic v2`、装饰器、生成器、`Protocol`、GC、GIL），详见 `ch01-modern-python/README.md` | 已就绪 |
-| `ch02-asyncio-lab/` | 第 2 章（2.1～2.6） | `asyncio` 事件循环、`TaskGroup`、`Semaphore`、`httpx` 连接池复用与阻塞故障排查实验 | 随更占位 |
-| `ai-service-hub/` | 第 3～8 章（3.1～8.8） | 企业级多租户 AI 服务中台与异步知识后端，按 Git Tag `v1-gateway` ～ `v6-prod-observability` 渐进演进 | 随更占位 |
+| `第一章/02-multi-model-protocol/` | 第 1 章（1.2） | `Protocol` 解耦 DeepSeek / GLM / MiniMax、统一异常与严格区分用量 `None` 和 `0`（详见 `第一章/02-multi-model-protocol/README.md`） | 已就绪 |
+| `第一章/03-stream-resource-cleanup/` | 第 1 章（1.3） | 上限 3 条连接池泄漏复现、`__enter__`/`__exit__` 与 `@contextmanager` 三路径清理验证 | 已就绪 |
+| `第一章/`（`04`～`05`） | 第 1 章（1.4～1.5） | `tracemalloc` 峰值与泄漏排查、第 1 章验收 PR 审查 | 随更创建 |
+| `第二章/` ～ `第八章/` | 第 2～8 章 | 第 2 章异步并发实验与第 3～8 章 `AI Service Hub` 逐节可跑快照目录 | 随更创建 |
+| `ch01-modern-python/` | 第 1 章（1.1 兼容保留） | `1.1` 已发布图文对应的第 1 章早期汇总实验目录，详见 `ch01-modern-python/README.md` | 兼容保留 |
+| `my-python-demo/` | 第 1 章（1.1 兼容保留） | `1.1` 从零执行 `uv init --python 3.12` 初始化项目的最小演示模板 | 兼容保留 |
 
 补充目录约定：
 
 - `assets/`：存放仓库文档与图文说明配图（包含公众号引导图 `assets/wechat-sunday.jpg`）。
-- 各章工程内的 `examples/` 与 `challenges/`：分别存放选读深挖示例（如 `ch01-modern-python/examples/type_error_demo.py`）与各章末不给参考解法的变式练习。
+- 各小节独立目录内的 `examples/` 与 `challenges/`：分别存放选读/反例脚本（如 `第一章/02-multi-model-protocol/examples/protocol_error_demo.py`）与各章末不给参考解法的变式练习。
 
 ## 贯穿主项目演进路线（AI Service Hub）
 
-第 3～8 章全部基于 `ai-service-hub/` 持续演进，默认以“存量 MySQL 账务库不可为了新 AI 服务迁走”为真实前提，聚焦“客服提问与计费追查”和“管理员异步发版与切版生效”两条主流程，并内置 `E17` 双租户对照验证基线：
+第 3～8 章围绕 `AI Service Hub` 持续演进，每小节在 `第三章/` ～ `第八章/` 下保存一份独立可跑快照目录，默认以“存量 MySQL 账务库不可为了新 AI 服务迁走”为真实前提，聚焦“客服提问与计费追查”和“管理员异步发版与切版生效”两条主流程，并内置 `E17` 双租户对照验证基线：
 
-| 里程碑 Tag | 对应章节 | 要解决的生产难题与核心交付能力 |
+| 逻辑阶段 | 对应章节目录 | 要解决的生产难题与核心交付能力 |
 | :--- | :--- | :--- |
 | `v1-gateway` | 第 3 章（3.1～3.8） | 异步网关骨架、SSE 流式与 TTFT 测量、客户端断连取消上游请求止损、`end_reason` 与 `usage_source` 契约、首字前后重试边界、多模型降级路由与三态熔断器、敏感信息拦截与 `/console` 验证页 |
 | `v2-pg-hybrid` | 第 4 章（4.1～4.8） | 接入主库 PostgreSQL 16（`pgvector`）与 Alembic 迁移、多轮会话、`MissingGreenlet` 与 `N+1` 修复、`document_versions` 版本管理、`JSONB` + `GIN` 索引与 `EXPLAIN (ANALYZE, BUFFERS)`、`HNSW` 租户后过滤修复、SQL 级向量与全文 RRF 混合召回 |
@@ -61,38 +65,41 @@ git clone git@github.com:lgd8981289/ai-python-code.git
 cd ai-python-code
 ```
 
-### 运行第 1 章实验（ch01-modern-python）
+### 运行第 1 章最新小节（1.3）
 
-进入第 1 章实验工程并按锁文件同步虚拟环境：
+自 `1.2` 起每个小节均自带独立 `pyproject.toml`、`uv.lock`、源码与测试，直接进入小节目录同步并运行即可：
+
+```bash
+cd 第一章/03-stream-resource-cleanup
+uv sync --locked
+uv run python examples/pool_leak_demo.py
+uv run python -m stream_cleanup.demo
+uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest -v
+```
+
+### 运行 1.2 多模型对接实验
+
+```bash
+cd 第一章/02-multi-model-protocol
+uv sync --locked
+uv run python -m multi_model_protocol.providers
+uv run pyright examples/protocol_error_demo.py
+uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest -v
+```
+
+### 运行 1.1 节兼容保留目录（ch01-modern-python 与 my-python-demo）
+
+如果想对照 `1.1` 已发布文章跑当时演示工程，进入 `ch01-modern-python/` 或 `my-python-demo/` 即可：
 
 ```bash
 cd ch01-modern-python
 uv sync --locked
-```
-
-运行 1.1 正例脚本（如 `ch01-modern-python/src/ch01/exp01_tooling.py`）：
-
-```bash
 uv run python -m ch01.exp01_tooling
-```
-
-运行 1.1 类型检查反例，观察 Pyright 拦截字符串传参和未判 `None` 调用：
-
-```bash
 uv run pyright examples/type_error_demo.py
-```
-
-一键执行第 1 章全量规范检查、静态类型检查与验收测试：
-
-```bash
 uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest -v
 ```
 
-第 1 章全部 7 个实验模块（`exp01_tooling` ～ `exp07_gil_benchmark`）的运行命令与核心观察点请查看 `ch01-modern-python/README.md`。
-
-### 运行 1.1 节最小初始化示例（my-python-demo）
-
-如果想对照第 1 篇教程从零初始化最小工程的结构（配置见 `my-python-demo/pyproject.toml`），可执行：
+如果对照 `1.1` 从零初始化最小工程的结构（配置见 `my-python-demo/pyproject.toml`），可执行：
 
 ```bash
 cd my-python-demo
@@ -107,5 +114,6 @@ uv run my-python-demo
 
 ## 章节更新进度
 
-- 第 1 章（`ch01-modern-python/`、`my-python-demo/`）：已就绪，可直接同步运行全部实验与验收测试。
-- 第 2 章（`ch02-asyncio-lab/`）与第 3～8 章（`ai-service-hub/`）：随微信公众号「程序员Sunday」图文连载进度持续更新并同步对应里程碑 Tag。
+- 第 1 章 `1.1`（`my-python-demo/`、`ch01-modern-python/` 兼容保留）与 `1.2`（`第一章/02-multi-model-protocol/`）：已就绪，可直接同步运行。
+- 第 1 章 `1.3`（`第一章/03-stream-resource-cleanup/`）已就绪，可直接同步运行。
+- 后续 `1.4`～`1.5` 及第 2～8 章：随微信公众号「程序员Sunday」图文连载进度持续创建对应 `第X章/0Y-英文短名/` 独立目录。

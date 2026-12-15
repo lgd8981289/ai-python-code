@@ -3,14 +3,12 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "ch01-modern-python"
+name = "ch01-02-multi-model-protocol"
 version = "0.1.0"
-description = "第 1 章：现代 Python 工程规范与底层机制对照实验工程"
+description = "第 1 章（1.2）：Python 工程体系下的多模型对接方案（Protocol 解耦、统一异常与 None/0 用量区分）"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = [
-    "pydantic>=2.10",
-]
+dependencies = []
 
 [dependency-groups]
 dev = [
@@ -20,7 +18,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/ch01"]
+packages = ["src/multi_model_protocol"]
 
 [tool.ruff]
 target-version = "py312"
