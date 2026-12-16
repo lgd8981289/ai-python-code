@@ -15,19 +15,19 @@ def main() -> None:
     abandoned_streams: list[Generator[str, None, None]] = []
 
     print("【1. 连续 3 个用户只读第一段就 break，但没关生成器】")
-    # 外层循环负责换人。range 不包含右边的 4，所以依次是 1、2、3
+    # 模拟用户 1、2、3 依次发起请求。range(1, 4) 不包含 4
     for user_no in range(1, 4):
         # 这里只创建生成器。等到下面的 for 要第一段，才会借连接
         stream = stream_deepseek_chunks(pool)
 
-        # 保留对这条流的引用。下一轮 stream 换了，旧的还能找回来
+        # 保存当前用户的回答流，方便后面继续读取或关闭
         abandoned_streams.append(stream)
 
         # 内层循环负责读回答。每次读到的一段文字，放进变量 chunk
         for chunk in stream:
             # f 字符串会把花括号里的变量换成当前的值
             print(f"用户 {user_no} 收到首段: {chunk}")
-            # 只跳出读回答的循环。接下来先打印占用，再换下一个人
+            # 只结束当前用户的读取，打印占用后，外层循环继续模拟下一次请求
             break
 
         # 这行和内层 for 对齐，还在当前用户这一轮里
