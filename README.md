@@ -18,8 +18,10 @@
 | :--- | :--- | :--- | :--- |
 | `第一章/02-multi-model-protocol/` | 第 1 章（1.2） | `Protocol` 解耦 DeepSeek / GLM / MiniMax、统一异常与严格区分用量 `None` 和 `0`（详见 `第一章/02-multi-model-protocol/README.md`） | 已就绪 |
 | `第一章/03-stream-resource-cleanup/` | 第 1 章（1.3） | 上限 3 条连接池泄漏复现、`__enter__`/`__exit__` 与 `@contextmanager` 三路径清理验证 | 已就绪 |
-| `第一章/`（`04`～`05`） | 第 1 章（1.4～1.5） | `tracemalloc` 峰值与泄漏排查、第 1 章验收 PR 审查 | 随更创建 |
-| `第二章/` ～ `第八章/` | 第 2～8 章 | 第 2 章异步并发实验与第 3～8 章 `AI Service Hub` 逐节可跑快照目录 | 随更创建 |
+| `第一章/04-memory-tracemalloc/` | 第 1 章（1.4） | 对比慢请求展示和保留的条数，用 `tracemalloc` 排查内存泄漏并验证修复 | 已就绪 |
+| `第一章/05-ch01-pr-review/` | 第 1 章（1.5） | 第 1 章验收与 PR 审查 | 随更创建 |
+| `第二章/01-request-blocking/` | 第 2 章（2.1） | 启动 FastAPI 聊天服务，对比聊天请求等待时 `/ping` 的响应 | 起始实验 |
+| `第二章/` ～ `第八章/` | 第 2～8 章 | 第 2 章后续异步并发实验与第 3～8 章 `AI Service Hub` 逐节可跑快照目录 | 随更创建 |
 | `ch01-modern-python/` | 第 1 章（1.1 兼容保留） | `1.1` 已发布图文对应的第 1 章早期汇总实验目录，详见 `ch01-modern-python/README.md` | 兼容保留 |
 | `my-python-demo/` | 第 1 章（1.1 兼容保留） | `1.1` 从零执行 `uv init --python 3.12` 初始化项目的最小演示模板 | 兼容保留 |
 
@@ -65,9 +67,20 @@ git clone git@github.com:lgd8981289/ai-python-code.git
 cd ai-python-code
 ```
 
-### 运行第 1 章最新小节（1.3）
+### 运行 1.4 慢请求内存排查实验
 
-自 `1.2` 起每个小节均自带独立 `pyproject.toml`、`uv.lock`、源码与测试，直接进入小节目录同步并运行即可：
+自 `1.2` 起每个小节均自带独立的 `pyproject.toml`、`uv.lock`、源码与测试。以下各节都从仓库根目录进入对应小节。`1.4` 以 `LLM_MODE=mock` 离线回放调用记录，无需启动 Web 服务。
+
+```bash
+cd 第一章/04-memory-tracemalloc
+uv sync --locked
+uv run python -m memory_lab.demo
+uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest -v
+```
+
+整批与逐条读取的峰值对照、`__slots__` 和循环垃圾回收放在[本节选读实验](第一章/04-memory-tracemalloc/README.md#选读实验)中。
+
+### 运行 1.3 流式连接清理实验
 
 ```bash
 cd 第一章/03-stream-resource-cleanup
@@ -107,6 +120,10 @@ uv sync --locked
 uv run my-python-demo
 ```
 
+### 运行 2.1 聊天服务起始实验
+
+进入 `第二章/01-request-blocking/`，按照[本节说明](第二章/01-request-blocking/README.md)启动单进程 FastAPI 服务，观察用户 A 等待模拟回答时，用户 B 能否先收到 `/ping` 的响应。
+
 ## 运行模式与安全约定
 
 - Mock 与 Real 双模式：课程服务代码统一抽象上游模型接口，默认使用 `LLM_MODE=mock` 在本地零 API 费用下确定性复现 TTFT 延迟、半途断连、`429`/`500` 故障注入与 `E17` 双租户检索验证；同时保留 `LLM_MODE=real` 供自选接入真实大模型接口对照。
@@ -116,4 +133,5 @@ uv run my-python-demo
 
 - 第 1 章 `1.1`（`my-python-demo/`、`ch01-modern-python/` 兼容保留）与 `1.2`（`第一章/02-multi-model-protocol/`）：已就绪，可直接同步运行。
 - 第 1 章 `1.3`（`第一章/03-stream-resource-cleanup/`）已就绪，可直接同步运行。
-- 后续 `1.4`～`1.5` 及第 2～8 章：随微信公众号「程序员Sunday」图文连载进度持续创建对应 `第X章/0Y-英文短名/` 独立目录。
+- 第 1 章 `1.4`（`第一章/04-memory-tracemalloc/`）已就绪，包含慢请求回放、快照比较、峰值对照、选读实验和测试。
+- 第 2 章 `2.1` 已有单进程聊天服务起始实验。第 1 章验收 `1.5` 和后续内容随微信公众号「程序员Sunday」图文连载进度更新。

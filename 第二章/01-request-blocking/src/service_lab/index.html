@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>聊天请求实验</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #f2f6f6; color: #142e3e; font: 16px/1.6 system-ui,sans-serif }
+  main { margin: 0 auto; max-width: 530px; padding: 24px 16px }
+  header, h2 { display: flex; justify-content: space-between; align-items: center }
+  header, small { color: #496872; font-size: 14px }
+  header { padding: 0 4px; font-weight: 600 }
+  code { color: #006b60; font: 13px monospace }
+  section { margin-top: 14px; padding: 19px; background: white; border: 1px solid #d8e4e5; border-radius: 16px }
+  h1 { margin: 0 0 16px; font-size: 21px; line-height: 1.4 }
+  h2 { font-size: 16px; margin: 0 0 8px }
+  .row, dl { display: flex; gap: 10px; margin: 0 }
+  button, dl div { flex: 1 }
+  button { border: 1px solid #00776b; color: #00685e; background: #fff; font: inherit; font-weight: 600; padding: 10px 0; border-radius: 9px; cursor: pointer }
+  #full { color: #fff; background: #00776b }
+  button:disabled { opacity: .5; cursor: wait }
+  p { margin: 6px 0 0 }
+  #reply p { padding-top: 8px; border-top: 1px solid #ebf0f2 }
+  #reply small { color: #006b60; font: 14px monospace }
+  #count { color: #006b60 }
+  dl div { text-align: center; background: #eff6f5; padding: 10px 0 5px; border-radius: 8px }
+  dt { color: #47616b; font-size: 14px }
+  dd { margin: 0; font-size: 26px; font-variant-numeric: tabular-nums; font-weight: 650 }
+  footer { color: #526973; margin: 14px 4px 0; font-size: 14px }
+</style>
+<main>
+  <header>聊天请求实验 <code>LLM_MODE=mock</code></header>
+  <section>
+    <h1>AI 接口响应慢，先查什么？</h1>
+    <div class="row">
+      <button id="stop" disabled>只读第一段</button>
+      <button id="full" disabled>读完回答</button>
+    </div>
+  </section>
+  <section aria-live="polite">
+    <h2>本次回答 <small id="count"></small></h2>
+    <div id="reply">点击任一按钮，发送一次请求。</div>
+  </section>
+  <section>
+    <h2>上游连接池 <small>当前服务进程</small></h2>
+    <dl>
+      <div><dt>当前占用</dt><dd id="active">–</dd></div>
+      <div><dt>累计借出</dt><dd id="borrowed">–</dd></div>
+      <div><dt>累计归还</dt><dd id="returned">–</dd></div>
+    </dl>
+  </section>
+  <footer>每次点击都会发起新请求。刷新页面只查询连接池，不会再次提问。</footer>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  // 打开页面查统计，点击按钮才提问。界面只显示本次接口返回的数据。
+  async function request(path, method) {
+    byId('stop').disabled = byId('full').disabled = true;
+    try {
+      const res = await fetch(path, {method, cache: 'no-store'});
+      if (!res.ok) throw new Error(res.status);
+      const data = await res.json();
+      for (const key of ['active', 'borrowed', 'returned']) byId(key).textContent = data[key];
+      if (!data.chunks) return;
+      byId('count').textContent = data.chunks.length + ' 段';
+      byId('reply').replaceChildren();
+      for (const chunk of data.chunks) {
+        const p = document.createElement('p');
+        const id = document.createElement('small');
+        const cut = chunk.indexOf(' ');
+        id.textContent = chunk.slice(0, cut);
+        p.append(id, chunk.slice(cut));
+        byId('reply').append(p);
+      }
+    } catch {
+      byId('count').textContent = '';
+      byId('reply').textContent = '请求失败，请确认服务已启动，刷新页面重试。';
+      for (const key of ['active', 'borrowed', 'returned']) byId(key).textContent = '–';
+    } finally {
+      byId('stop').disabled = byId('full').disabled = false;
+    }
+  }
+  byId('stop').onclick = () => request('/chat?stop=true', 'POST');
+  byId('full').onclick = () => request('/chat', 'POST');
+  request('/stats', 'GET');
+</script>
+</html>
