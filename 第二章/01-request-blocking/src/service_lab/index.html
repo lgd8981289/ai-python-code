@@ -2,87 +2,213 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>聊天请求实验</title>
+<title>两个请求，谁先收到响应？</title>
 <link rel="icon" href="data:,">
 <style>
-  * { box-sizing: border-box }
-  body { margin: 0; background: #f2f6f6; color: #142e3e; font: 16px/1.6 system-ui,sans-serif }
-  main { margin: 0 auto; max-width: 530px; padding: 24px 16px }
-  header, h2 { display: flex; justify-content: space-between; align-items: center }
-  header, small { color: #496872; font-size: 14px }
-  header { padding: 0 4px; font-weight: 600 }
-  code { color: #006b60; font: 13px monospace }
-  section { margin-top: 14px; padding: 19px; background: white; border: 1px solid #d8e4e5; border-radius: 16px }
-  h1 { margin: 0 0 16px; font-size: 21px; line-height: 1.4 }
-  h2 { font-size: 16px; margin: 0 0 8px }
-  .row, dl { display: flex; gap: 10px; margin: 0 }
-  button, dl div { flex: 1 }
-  button { border: 1px solid #00776b; color: #00685e; background: #fff; font: inherit; font-weight: 600; padding: 10px 0; border-radius: 9px; cursor: pointer }
-  #full { color: #fff; background: #00776b }
-  button:disabled { opacity: .5; cursor: wait }
-  p { margin: 6px 0 0 }
-  #reply p { padding-top: 8px; border-top: 1px solid #ebf0f2 }
-  #reply small { color: #006b60; font: 14px monospace }
-  #count { color: #006b60 }
-  dl div { text-align: center; background: #eff6f5; padding: 10px 0 5px; border-radius: 8px }
-  dt { color: #47616b; font-size: 14px }
-  dd { margin: 0; font-size: 26px; font-variant-numeric: tabular-nums; font-weight: 650 }
-  footer { color: #526973; margin: 14px 4px 0; font-size: 14px }
+  :root { --ink:#172f41; --muted:#536a79; --teal:#00766a; --a:#4465ba; --line:#dee6ea }
+  * { box-sizing:border-box }
+  body { margin:0; background:#f0f5f6; color:var(--ink); font:16px/1.55 system-ui,sans-serif }
+  main { max-width:570px; margin:auto; padding:22px 12px }
+  header, .row, .title, .period { display:flex; align-items:center; justify-content:space-between; gap:8px }
+  header { margin:0 4px 14px; font-size:15px; font-weight:650 }
+  code, .period, dd { font-variant-numeric:tabular-nums }
+  code { font:14px ui-monospace,monospace }
+  header code, #count, #reply span { color:var(--teal) }
+  h1, h2, p, dl, dd { margin:0 }
+  h1, h2 { font-size:20px; line-height:1.45 }
+  section { padding:20px; margin-bottom:14px; border-radius:18px; background:white; border:1px solid var(--line) }
+  .hint, #count, footer { color:var(--muted); font-size:14px }
+  .hint { margin:6px 0 14px }
+  button, select { background:white; border:1px solid var(--teal); border-radius:9px; font:inherit; color:var(--teal); cursor:pointer }
+  button { padding:10px; font-weight:600; flex:1 }
+  #full, #run { color:white; background:var(--teal) }
+  button:hover:enabled { filter:brightness(.93) }
+  button:disabled, select:disabled { cursor:wait; opacity:.55 }
+  #reply { margin:14px 0; font-size:15px; overflow-wrap:anywhere }
+  #reply p + p { margin-top:7px }
+  #reply span { margin-right:6px; font:13px ui-monospace,monospace }
+  dl { background:#eff6f5; border-radius:10px; padding:10px 0 }
+  dl div { text-align:center; flex:1 }
+  dt { color:var(--muted); font-size:13px }
+  dd { font-size:22px; font-weight:650 }
+  select { padding:8px 5px; font-size:15px }
+  .round { margin-top:18px; padding-top:15px; border-top:1px solid var(--line) }
+  .round h3 { margin:0; font-size:16px }
+  .round h3 code { margin-left:8px; font-size:15px; color:var(--muted) }
+  .result { font-size:14px; color:var(--muted) }
+  .period { margin:12px 0 6px; font-size:14px }
+  .period b { font-size:15px; margin-left:auto }
+  .period span { color:var(--muted); font-size:13px }
+  .axis { height:11px; background:#edf1f5; border-radius:4px }
+  .bar { display:block; height:100%; width:0; border-radius:4px; background:var(--a) }
+  .ping .bar { background:var(--teal) }
+  .ping b, .ping code { color:var(--teal) }
+  .chat b, .chat code { color:var(--a) }
+  #note { margin:14px 0 0 }
+  #error { color:#a12b27 }
+  footer { padding:0 4px }
+  @media(max-width:410px) {
+    section { padding:15px }
+    .period { gap:5px }
+    .period span, .period code { font-size:12px }
+    .period b { font-size:14px }
+    #reply { font-size:14px }
+  }
 </style>
 <main>
-  <header>聊天请求实验 <code>LLM_MODE=mock</code></header>
-  <section>
-    <h1>AI 接口响应慢，先查什么？</h1>
+  <header>FastAPI 请求实验 <code>LLM_MODE=mock</code></header>
+  <p id="error" role="alert"></p>
+  <section id="single">
+    <div class="title"><h1>AI 接口响应慢，先查什么？</h1><span id="count"></span></div>
+    <p class="hint">固定问题 · POST /chat</p>
     <div class="row">
       <button id="stop" disabled>只读第一段</button>
       <button id="full" disabled>读完回答</button>
     </div>
-  </section>
-  <section aria-live="polite">
-    <h2>本次回答 <small id="count"></small></h2>
-    <div id="reply">点击任一按钮，发送一次请求。</div>
-  </section>
-  <section>
-    <h2>上游连接池 <small>当前服务进程</small></h2>
-    <dl>
+    <div id="reply" aria-live="polite">点上面的按钮，看看模型返回了什么。</div>
+    <dl class="row" aria-label="模拟上游连接池">
       <div><dt>当前占用</dt><dd id="active">–</dd></div>
       <div><dt>累计借出</dt><dd id="borrowed">–</dd></div>
       <div><dt>累计归还</dt><dd id="returned">–</dd></div>
     </dl>
   </section>
-  <footer>每次点击都会发起新请求。刷新页面只查询连接池，不会再次提问。</footer>
+  <section id="compare">
+    <h2>两个请求，谁先收到响应？</h2>
+    <p class="hint">甲先提问，模拟等待 1.5 秒。乙稍后访问 /ping。</p>
+    <div class="row">
+      <select id="gap" aria-label="乙比甲晚多久发出请求" disabled>
+        <option value="200">乙晚 200 ms</option>
+        <option value="800">乙晚 800 ms</option>
+        <option value="1200">乙晚 1200 ms</option>
+      </select>
+      <button id="run" disabled>运行两轮对照</button>
+    </div>
+    <div id="rounds" aria-live="polite"></div>
+    <p class="hint" id="note">每轮从甲发出请求时开始计时。横条左端是发出时间，右端是收到响应的时间，粗体是这次请求的耗时。</p>
+  </section>
+  <footer>对照实验也会借还连接。切换等待方式只影响 /chat，/ping 始终返回 pong。</footer>
 </main>
 <script>
   const byId = id => document.getElementById(id);
-  // 打开页面查统计，点击按钮才提问。界面只显示本次接口返回的数据。
-  async function request(path, method) {
-    byId('stop').disabled = byId('full').disabled = true;
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const modes = ['blocking', 'async'];
+
+  // 一轮里两个请求都要完成，再允许下一次点击，避免多组日志混到一起。
+  async function run(action) {
+    const controls = document.querySelectorAll('button, select');
+    controls.forEach(el => el.disabled = true);
+    byId('error').textContent = '';
     try {
-      const res = await fetch(path, {method, cache: 'no-store'});
-      if (!res.ok) throw new Error(res.status);
-      const data = await res.json();
-      for (const key of ['active', 'borrowed', 'returned']) byId(key).textContent = data[key];
-      if (!data.chunks) return;
-      byId('count').textContent = data.chunks.length + ' 段';
-      byId('reply').replaceChildren();
-      for (const chunk of data.chunks) {
-        const p = document.createElement('p');
-        const id = document.createElement('small');
-        const cut = chunk.indexOf(' ');
-        id.textContent = chunk.slice(0, cut);
-        p.append(id, chunk.slice(cut));
-        byId('reply').append(p);
-      }
-    } catch {
-      byId('count').textContent = '';
-      byId('reply').textContent = '请求失败，请确认服务已启动，刷新页面重试。';
-      for (const key of ['active', 'borrowed', 'returned']) byId(key).textContent = '–';
+      await action();
+    } catch (err) {
+      byId('error').textContent = '实验中断，请确认服务已启动并重试。' + err.message;
     } finally {
-      byId('stop').disabled = byId('full').disabled = false;
+      controls.forEach(el => el.disabled = false);
     }
   }
-  byId('stop').onclick = () => request('/chat?stop=true', 'POST');
-  byId('full').onclick = () => request('/chat', 'POST');
-  request('/stats', 'GET');
+
+  // 打开页面读统计，点击聊天按钮才发送 POST。禁用缓存，确保 /ping 真正到达后端。
+  async function request(path, method = 'GET') {
+    const res = await fetch(path, {method, cache:'no-store', signal:AbortSignal.timeout(10000)});
+    if (!res.ok) throw new Error(path + ' HTTP ' + res.status);
+    return res.json();
+  }
+
+  function showPool(data) {
+    for (const key of ['active', 'borrowed', 'returned']) byId(key).textContent = data[key];
+  }
+
+  // 第一章的流在服务端读完或提前停止。这里拿到一份 JSON，再逐行显示其中的片段。
+  async function ask(path) {
+    const data = await request(path, 'POST');
+    showPool(data);
+    byId('count').textContent = data.chunks.length + ' 段';
+    byId('reply').replaceChildren();
+    for (const chunk of data.chunks) {
+      const line = document.createElement('p');
+      const id = document.createElement('span');
+      const cut = chunk.indexOf(' ');
+      id.textContent = chunk.slice(0, cut);
+      line.append(id, chunk.slice(cut));
+      byId('reply').append(line);
+    }
+  }
+
+  // 每轮共用同一个计时起点。只用浏览器自己的时钟，读完 JSON 才算收到响应。
+  async function timed(origin, path, method, row) {
+    const start = performance.now() - origin;
+    row.querySelector('b').textContent = '等待中';
+    const data = await request(path, method);
+    const sample = {start, end:performance.now() - origin, data};
+    // 乙提前完成时立即显示它的结果，甲的那一行此时还标着「等待中」。
+    draw(row, sample, Math.max(1600, sample.end));
+    return sample;
+  }
+
+  // 横条使用共同的毫秒刻度。特别短的响应至少画 2px，实际耗时以右侧数字为准。
+  function draw(row, sample, scale) {
+    const {start, end} = sample;
+    const bar = row.querySelector('.bar');
+    bar.style.marginLeft = start / scale * 100 + '%';
+    bar.style.width = 'max(2px,' + ((end - start) / scale * 100) + '%)';
+    row.querySelector('span').textContent = Math.round(start) + ' → ' + Math.round(end) + ' ms';
+    row.querySelector('b').textContent = (end - start).toFixed(1) + ' ms';
+  }
+
+  // 只用固定标签创建空图。模型返回的内容写入 textContent，不当 HTML 解释。
+  function reset() {
+    byId('rounds').innerHTML = modes.map((mode, index) =>
+      '<div class="round" id="' + mode + '">' +
+      '<div class="title"><h3>第 ' + (index + 1) + ' 轮<code>' + mode + '</code></h3>' +
+      '<div class="result">待运行</div></div>' +
+      ['甲 /chat','乙 /ping'].map((label, i) =>
+        '<div class="' + (i ? 'ping' : 'chat') + '">' +
+        '<div class="period"><code>' + label + '</code><span></span><b>–</b></div>' +
+        '<div class="axis"><i class="bar"></i></div></div>').join('') + '</div>'
+    ).join('');
+  }
+
+  // 甲发出去后不能立刻 await 它，否则乙永远要等甲结束才能发出。
+  async function compare() {
+    reset();
+    const gap = Number(byId('gap').value);
+    const history = [];
+    for (const mode of modes) {
+      const panel = byId(mode);
+      const result = panel.querySelector('.result');
+      result.textContent = '甲已发出';
+      const origin = performance.now();
+      const chat = timed(origin, '/chat?wait=' + mode, 'POST', panel.querySelector('.chat'));
+      const ping = pause(gap).then(() => {
+        result.textContent = '乙已发出';
+        return timed(origin, '/ping', 'GET', panel.querySelector('.ping'));
+      });
+
+      // 等这两次请求都结束再进行下一轮。即使一条失败，也不遗留未处理的请求。
+      const [a, b] = await Promise.allSettled([chat, ping]);
+      if (a.status === 'rejected') throw a.reason;
+      if (b.status === 'rejected') throw b.reason;
+      if (b.value.data.message !== 'pong') throw new Error('没有收到 pong');
+      showPool(a.value.data);
+      history.push({panel, chat:a.value, ping:b.value});
+      const scale = Math.max(1600, ...history.map(x => Math.max(x.chat.end, x.ping.end)));
+      for (const item of history) {
+        draw(item.panel.querySelector('.chat'), item.chat, scale);
+        draw(item.panel.querySelector('.ping'), item.ping, scale);
+      }
+      if (b.value.start >= a.value.end) {
+        result.textContent = '未重叠，请重跑';
+      } else {
+        result.textContent = b.value.end < a.value.end ? '乙先收到响应' : '甲先收到响应';
+      }
+    }
+  }
+
+  byId('stop').onclick = () => run(() => ask('/chat?stop=true'));
+  byId('full').onclick = () => run(() => ask('/chat'));
+  byId('run').onclick = () => run(compare);
+  byId('gap').onchange = reset;
+  reset();
+  run(async () => showPool(await request('/stats')));
 </script>
 </html>
