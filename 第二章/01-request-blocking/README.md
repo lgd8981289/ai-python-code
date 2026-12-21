@@ -46,6 +46,20 @@ done
 - `src/service_lab/streaming.py` 和 `src/service_lab/pool.py` 沿用 1.3 的回答流和连接池，保存在本节目录内，可独立运行。`conn-1` 等表示模拟借用的编号。
 - `src/service_lab/index.html` 的 `ask()` 读取单次回答，`compare()` 先后发起两个有重叠的请求，`timed()` 用同一个浏览器时钟记录每轮时间。这里是后端逐段读、前端一次收齐。`stop=true` 模拟后端已收到停止信号。浏览器断连与上游取消留到第三章。
 
+## 把同步脚本接进异步路由
+
+在本节目录运行下面的命令。不需要先启动页面服务，也不需要配置密钥。
+
+```bash
+uv run python examples/sdk_wait.py
+```
+
+`LLM_MODE=mock`。脚本用 FastAPI 的 `TestClient` 把两条请求交给同一个事件循环。模型 SDK 通过 HTTP 访问本机临时端口，模拟上游在独立线程里等 1.5 秒再返回固定回答。等上游收到甲的问题后，脚本才会发起乙的健康检查。
+
+两轮都检查回答内容和 `/ping` 的结果。同步客户端直接在异步路由里等网络响应，甲拿到回答后乙才进入 `ping()`。换成异步客户端后，乙能在甲等回答期间进入。脚本按这两行日志对应的事件顺序做断言，不依赖固定耗时。
+
+2026-12-19 核对了 [DeepSeek 的 Python 调用示例](https://api-docs.deepseek.com/zh-cn/)和 [OpenAI Python SDK 的异步用法](https://github.com/openai/openai-python#async-usage)。实验仅用兼容接口验证等待方式，不访问外部模型。
+
 ## 选读实验，等待与计算的六组对照
 
 在本节目录执行下面的命令。可以先停掉服务，这组实验只使用 Python 标准库。

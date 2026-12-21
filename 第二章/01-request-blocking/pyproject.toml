@@ -16,6 +16,7 @@ dev = [
     "pytest>=8.3",
     "pyright>=1.1.390",
     "ruff>=0.8",
+    "openai>=3,<4",
 ]
 
 [tool.hatch.build.targets.wheel]
