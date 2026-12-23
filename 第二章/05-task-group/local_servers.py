@@ -1,6 +1,7 @@
-"""本机的两个 HTTP 接口分别模拟订单和库存，聊天服务各用一个连接池。"""
+"""商品、库存、评价分别在三个本地端口上提供 HTTP/1.1 接口。"""
 
 import asyncio
+import json
 import socket
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
@@ -9,53 +10,44 @@ import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 
+# 为同一件商品准备固定数据和不同的处理时间，便于观察返回顺序。
+DATA = {"商品": "蓝牙耳机", "库存": 12, "评价": ["通话很清楚", "戴着很舒服"]}
+DELAYS = {"商品": 0.10, "库存": 0.08, "评价": 0.16}
 
-# 故障轮次暂停发送数据。客户端仍然走真实的 HTTP/1.1 连接和超时逻辑。
+
+# 三个上游共享一份计数，统计收到的商品 ID 和同时生成正文的请求数。
 class Shop:
-    def __init__(self, hold: bool) -> None:
+    def __init__(self, held: set[str]) -> None:
+        self.held = held
         self.resume = asyncio.Event()
-        if not hold:
-            self.resume.set()
-        # 两个接口合计统计同时处理的请求数，便于比较两种许可作用范围。
+        self.received: list[tuple[str, int]] = []
         self.active = 0
         self.peak = 0
-        self.received: list[str] = []
 
-    # 每个请求从进入生成器到发完正文算作一次在途调用。
-    async def body(self, name: str) -> AsyncIterator[str]:
-        self.received.append(name)
+    # 先发响应头，再按场景暂停正文。超时由详情服务自己触发。
+    async def body(self, name: str, pid: int) -> AsyncIterator[bytes]:
+        self.received.append((name, pid))
         self.active += 1
         self.peak = max(self.peak, self.active)
         try:
-            if name == "订单":
-                # 调换 2.4 的明细顺序。第一行到达后，客户端仍需要第二行。
-                yield "白袜，已签收\n"
-            # 故障时，暂停订单第二行和库存正文，直到实验脚本解除故障。
-            await self.resume.wait()
-            await asyncio.sleep(0.1)
-            if name == "订单":
-                yield "蓝衬衫 M 码，已签收，可换码\n"
-            else:
-                yield "蓝衬衫 L 码，有货"
+            if name in self.held:
+                await self.resume.wait()
+            await asyncio.sleep(DELAYS[name])
+            yield json.dumps(DATA[name], ensure_ascii=False).encode()
         finally:
             self.active -= 1
 
 
-# 只提供张三自己的订单和选中的目标 SKU，不接数据库或真实账号。
-def build_shop(shop: Shop) -> FastAPI:
+# 用同一份代码分别启动三个服务。各服务只提供编号 1001 的模拟数据。
+def build_service(shop: Shop, name: str) -> FastAPI:
     app = FastAPI()
 
-    @app.get("/orders/{order_id}")
-    async def order(order_id: str) -> StreamingResponse:
-        if order_id != "A1024":
-            raise HTTPException(404, "当前用户没有这笔订单")
-        return StreamingResponse(shop.body("订单"), media_type="text/plain")
-
-    @app.get("/stock/{sku}")
-    async def stock(sku: str) -> StreamingResponse:
-        if sku != "blue-shirt-L":
-            raise HTTPException(404, "未知商品")
-        return StreamingResponse(shop.body("库存"), media_type="text/plain")
+    # 详情接口取得商品 ID 后可以直接访问这里，不必先拿其他服务的结果。
+    @app.get("/{pid}")
+    async def read(pid: int) -> StreamingResponse:
+        if pid != 1001:
+            raise HTTPException(404, "本地只有商品 1001")
+        return StreamingResponse(shop.body(name, pid), media_type="application/json")
 
     return app
 

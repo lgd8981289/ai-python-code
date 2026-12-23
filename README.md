@@ -24,7 +24,7 @@
 | `第二章/02-task-scheduling/` | 第 2 章（2.2） | 对照 JavaScript 和 Python 的执行顺序，理解 asyncio 的事件循环与协程调度 | 已就绪 |
 | `第二章/03-blocking-io/` | 第 2 章（2.3） | 从两次健康检查、慢回调告警和调用栈定位同步 SDK 阻塞，对照工作线程与异步客户端 | 已就绪 |
 | `第二章/04-httpx-pool/` | 第 2 章（2.4） | HTTPX 连接复用对照、等待与读取超时、响应提前关闭和漏关排查 | 已就绪 |
-| `第二章/05-task-group/` | 第 2 章（2.5） | 订单与库存并发查询、任务组取消、共用信号量和整轮超时验证 | 已就绪 |
+| `第二章/05-task-group/` | 第 2 章（2.5） | 商品详情页串行与并发对照、评价超时、任务组取消、共享名额和整页超时 | 已就绪 |
 | `第二章/` ～ `第八章/` | 第 2～8 章 | 第 2 章后续异步并发实验与第 3～8 章 `AI Service Hub` 逐节可跑快照目录 | 随更创建 |
 | `ch01-modern-python/` | 第 1 章（1.1 兼容保留） | `1.1` 已发布图文对应的第 1 章早期汇总实验目录，详见 `ch01-modern-python/README.md` | 兼容保留 |
 | `my-python-demo/` | 第 1 章（1.1 兼容保留） | `1.1` 从零执行 `uv init --python 3.12` 初始化项目的最小演示模板 | 兼容保留 |
@@ -159,7 +159,7 @@ uv run my-python-demo
 
 ### 运行 2.5 多上游并发调用与超时取消实验
 
-进入 `第二章/05-task-group/`，按照[本节说明](第二章/05-task-group/README.md)运行 `uv run --locked python demo.py gather group`，对照客户端收到 504 时订单任务和响应流的状态。
+进入 `第二章/05-task-group/`，按照[本节说明](第二章/05-task-group/README.md)运行 `uv run --locked python demo.py serial parallel`，看商品、库存和评价各在什么时候开始查。再用 `reviews`、`gather` 和 `group` 对比单项超时后页面还能展示什么、哪些任务仍在运行。
 
 ## 运行模式与安全约定
 

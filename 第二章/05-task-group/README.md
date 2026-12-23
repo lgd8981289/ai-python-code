@@ -1,61 +1,65 @@
 # 2.5 多上游并发调用与超时取消
 
-张三在换货页面选中订单 `A1024` 和目标商品 `blue-shirt-L`。聊天服务可以同时查订单和库存。库存超时，客户端收到 504 时，订单查询还在运行吗？
+打开一次蓝牙耳机的详情页，前端请求 `GET /detail/1001`。详情接口拿着商品 ID `1001` 查商品名、库存量和评价。三项都可以独立发起，是否允许缺少某一项由页面的展示要求决定。
 
-## 跟着正文跑
+## 先跑正常页面
 
-从配套代码仓库根目录执行。使用 Python 3.12 和 uv，默认且仅支持 `LLM_MODE=mock`。全部服务都在本机，无需容器、密钥或真实模型。换货条件、库存和客服答复只用于演示，不提交换货申请。
+在配套代码仓库根目录执行。使用 Python 3.12 和 uv。脚本默认且仅支持 `LLM_MODE=mock`，无需密钥、模型和数据库。
 
 ```bash
 cd 第二章/05-task-group
 uv sync --locked
 uv run --locked python demo.py serial parallel
-uv run --locked python demo.py gather group
-uv run --locked python demo.py local shared
-uv run --locked python demo.py total queue
 ```
 
-每个模式都可以单独跑。脚本自动启动聊天服务和模拟上游，使用随机本机端口。订单和库存是同一台模拟服务器的两个接口，分别使用独立的 HTTPX 客户端，通过真实的 HTTP/1.1 连接访问。每个模式结束后才关闭服务和客户端。
+脚本会在本机随机端口启动一个 FastAPI 详情接口和三个上游服务，由 HTTPX 通过 HTTP/1.1 访问。每种模式单独启动服务。时间从进入详情接口算起，不包括服务启动时间。客户端收到的是 JSON，脚本不启动浏览器。
 
-| 模式 | 改了什么 | 重点看什么 |
+两轮都返回同一件商品。对照「开始查评价」和「拿到商品」的先后顺序。并发时即使库存先返回，`gather` 依然按传入顺序交回结果。毫秒数随本机调度变化。
+
+## 同样是超时，页面还能展示什么？
+
+在本节目录继续执行。`local_servers.py` 通过 `asyncio.Event` 暂停发送指定响应的正文。各项超时由详情服务自己的 `asyncio.timeout` 触发。
+
+```bash
+uv run --locked python demo.py reviews
+uv run --locked python demo.py gather group
+uv run --locked python demo.py local shared
+```
+
+| 模式 | 实验条件 | 观察位置 |
 | --- | --- | --- |
-| `serial`、`parallel` | 先后等待两次查询，或创建两个任务再用 `gather` 等结果 | 开始查库存时，订单读到蓝衬衫了吗？ |
-| `gather`、`group` | 同样让库存超时，只换任务的组织方式 | 准备返回和客户端收到 504 两个时点，订单任务是否结束、响应是否已关闭？ |
-| `local`、`shared` | 同时发三次咨询，分别在每次请求内建信号量或共用一个 | 上游共收到几次查询？同时处理的峰值是多少？ |
-| `total` | 整轮预算先于库存期限耗尽 | 订单和库存各收到什么异常？哪一层报超时？ |
-| `queue` | 脚本占住两个名额，等客户端收到响应才释放 | 两项查询有没有打开响应？上游实际收到了几次？ |
+| `serial`、`parallel` | 依次等待、用 `gather` 一起等 | 三项输入与结果是否相同，等待能否重叠 |
+| `reviews` | 只暂停评价，用 `gather` | 评价任务处理自己的超时。商品和库存保留，`reviews` 为 `null`，HTTP 200 |
+| `gather`、`group` | 三个服务都暂缓发正文，商品最先超时 | 同样返回 HTTP 504。详情接口准备返回时，库存与评价是否已经退出，响应是否关闭 |
+| `local`、`shared` | 同时打开三个页面，每页独立创建三个名额或全进程共用三个 | 三个上游合计收到几次请求，同时处理的峰值是多少 |
 
-## 顺着一次失败往下看
+`app.py` 先看 `Detail.serial()`、`parallel()` 和 `together()`，再看 `product()` 与 `reviews()` 在哪里处理超时。评价暂时不可用和确实没人评价分别返回 `null` 和 `[]`。本例仅给评价超时做降级，未替其他 HTTP 错误指定相同的展示策略。
 
-- `app.py` 的 `chat()` 从创建查询任务之前开始计时。`Exchange.query()` 里可以看到串行和默认 `gather()` 的写法，`together()` 用 `TaskGroup` 管理同样的两项查询。
-- `local_servers.py` 的 `Shop.body()` 先发白袜。故障轮次通过 `asyncio.Event` 暂停发送第二行蓝衬衫和库存正文。超时由聊天服务自己的计时器触发，上游没有伪造异常。正常轮次用短暂的异步等待模拟处理时间。
-- `trace_log.py` 在路由的 `finally` 里保存任务与响应的状态。`done()` 为真只能说明任务结束，正常完成、报错和取消都可能得到这个值。测试还检查了 `cancelled()` 和 `exception()`。
-- `demo.py` 等到客户端收到 504 后再取一次证。`gather` 反例中，脚本随后才调用 `cancel()` 并等待遗留任务退出。看到最后一行「原连接池复查换货成功」，还要回头检查收尾发生在什么时候。
-- `probe.py` 用三个任务验证共用的两个名额，前两个都进入后第三个必须等待。`local` 每次请求单独建信号量，不对外面的共用信号量做这项复查。
+`trace_log.py` 在路由返回前保存未结束的任务和未关闭的响应。`demo.py` 收到响应后用 `probe.py` 借出所有空闲名额，记下数量后原样归还。这个复查在没有新请求进入、没有任务排队时进行。故障版先取证，脚本才补做取消并等待任务退出。解除暂停后用原客户端复查。复查成功只能说明连接池还能用，不能证明接口返回时已清理完，也不能证明远端服务已经停止工作。
 
-单笔咨询实验的两个池分别只允许一条连接。`local` 和 `shared` 将每个池的上限都设为 10，避免连接不足影响对照。峰值由上游在生成响应正文时统计，两种接口合计。每轮都先保留初次查询的统计，再解除故障，用原来的池复查。成功复查只说明客户端仍能发起查询，可能使用了新连接。
+## 扩展实验
 
-## 两层超时
+```bash
+uv run --locked python demo.py group-reviews total queue
+```
 
-| 模式 | 库存单项期限 | 整轮查询预算 |
-| --- | ---: | ---: |
-| `gather`、`group` | 0.4 秒 | 6 秒 |
-| `total`、`queue` | 4 秒 | 0.4 秒 |
-| 其他模式和故障解除后的复查 | 4 秒 | 6 秒 |
+- `group-reviews` 只暂停评价，把任务交给 `TaskGroup`。评价任务返回 `None`，另外两项保留。
+- `total` 将整页期限缩短到 0.35 秒，三个上游都暂缓发正文。整页期限先到，三个任务都被取消，详情接口返回「整页查询超时」。
+- `queue` 沿用 0.35 秒的整页期限，脚本提前占满三个名额。三个任务还在申请名额时整页就超时，上游收到零次请求。
 
-库存单项计时从获得许可后开始。整轮计时包含等许可、等连接和读数据。这里只模拟 `asyncio.timeout()` 到期。HTTPX 的 `ReadTimeout`、`PoolTimeout` 是另外的异常，见 2.4。到期后还要等取消清理和 HTTP 返回，实际用时会随调度变化。
+平时给整页 2 秒，商品 0.5 秒，评价 0.8 秒。库存没有单独设置 `asyncio` 期限。整页从调用 `query()` 前开始计时，商品和评价从各自进入 `asyncio.timeout` 开始计时，都包含等待并发名额的时间。到期后还要等清理和 HTTP 返回。示例中的时长只用于制造可观察的先后顺序。
 
-脚本保留本轮任务和响应的引用供检查。它只验证本地任务退出、响应关闭和许可归还，不能据此判断远端是否停止处理。
+单页实验连接池上限为 3，多页实验放宽到 12。上游峰值统计三项服务同时生成响应正文的请求数。共享信号量只约束本进程中使用它的查询。
 
 ## 验证
 
 ```bash
+uv run --locked pytest -q
 uv run --locked ruff check .
 uv run --locked ruff format --check .
 uv run --locked pyright
-uv run --locked pytest -q
 ```
 
-`tests/test_exchange.py` 同时验证故障版和修复版。故障版要能复现订单任务仍在执行，修复版要在返回时已经结束。许可检查还用只有一个和多出一个名额的信号量做了反向测试。
+`tests/test_detail.py` 检查输入和输出、查询顺序、超时与外部取消的区别、任务和响应状态、名额归还及原池复查。也会验证故障版确实能暴露未结束的任务。
 
-按 Python 3.12 核对的资料包括 [协程与任务](https://docs.python.org/3.12/library/asyncio-task.html)、[信号量](https://docs.python.org/3.12/library/asyncio-sync.html#semaphore)、[异常组处理](https://docs.python.org/3.12/reference/compound_stmts.html#except-star) 和 HTTPX 的[异步响应流](https://www.python-httpx.org/async/#streaming-responses)。
+可对照 Python 3.12 的[协程与任务](https://docs.python.org/zh-cn/3.12/library/asyncio-task.html)、[信号量](https://docs.python.org/zh-cn/3.12/library/asyncio-sync.html#asyncio.Semaphore)、[异常组处理](https://docs.python.org/zh-cn/3.12/reference/compound_stmts.html#except-star)和 HTTPX 的[异步响应流](https://www.python-httpx.org/async/#streaming-responses)。
