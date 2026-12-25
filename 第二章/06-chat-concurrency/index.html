@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10 个人同时提问，谁在等？ · 第二章</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #142f3d; --sub: #526979; --muted: #637886; --border: #dce5ea;
+  --teal: #007566; --call: #18a391; --wait: #f3b649; --error: #ce443b;
+  --first: 80px; --last: 116px; --gap: 18px;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: #f3f7f8; color: var(--ink);
+  font: 15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft Yahei", sans-serif;
+  font-variant-numeric: tabular-nums }
+main { max-width: 956px; padding: 28px 26px; margin: auto }
+header, .line, .actions, .legend, .tools, .scrub, .hint, .item, .brand {
+  display: flex; align-items: center }
+header, .line, .tools, .scrub { justify-content: space-between }
+header { font-size: 14px; font-weight: 600; color: var(--sub) }
+.brand { gap: 10px }
+.brand svg { width: 31px; height: 31px; color: white; padding: 5px; border-radius: 10px; background: var(--teal) }
+.mode { background: #e4f3ef; color: var(--teal); font: 12px ui-monospace, monospace; padding: 5px 10px; border-radius: 20px }
+.mode:before { content: ""; display: inline-block; margin-right: 6px; background: var(--call); width: 7px; height: 7px; border-radius: 50% }
+h1 { font-size: clamp(23px, 4.1vw, 34px); letter-spacing: -.6px; line-height: 1.3; margin: 23px 0 6px }
+p { margin: 0; color: var(--sub) }
+button { cursor: pointer; font: inherit; font-size: 14px; font-weight: 550; background: white; color: var(--ink);
+  border: 1px solid #cedbe1; padding: 9px 16px; border-radius: 9px; transition: background .15s, border-color .15s }
+button:hover:enabled { border-color: var(--teal); background: #f4fcfa }
+button:focus-visible, input:focus-visible { outline: 3px solid #53baaa; outline-offset: 2px }
+button:disabled { cursor: default; opacity: .55 }
+button.main { background: var(--teal); border-color: var(--teal); color: white }
+button.main:hover:enabled { background: #005d53 }
+nav { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin: 20px 0 12px }
+nav button { text-align: left; padding: 13px 16px; border-radius: 13px; font-size: 16px; line-height: 1.5 }
+nav button span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px }
+nav button[aria-pressed=true] { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); background: #ebf9f5; color: #005e53; opacity: 1 }
+nav button[aria-pressed=true] span { color: var(--teal) }
+.tools { margin: 14px 0 16px; gap: 12px }
+#description { font-size: 14px }
+.actions { gap: 9px; flex-shrink: 0 }
+section { background: white; border: 1px solid var(--border); border-radius: 18px; padding: 21px 24px;
+  box-shadow: 0 4px 16px #16394c05; margin-bottom: 16px }
+h2 { font-size: 18px; line-height: 1.5; margin: 0 }
+.legend { gap: 19px; color: var(--sub); font-size: 13px }
+.item { gap: 6px }
+.item:before { content: ""; width: 13px; height: 9px; background: var(--wait); border-radius: 3px }
+.item:nth-child(2):before { background: var(--call) }
+.item:nth-child(3):before { width: 4px; height: 12px; background: var(--error) }
+.counters { display: grid; grid-template-columns: repeat(4,1fr); border-radius: 11px; margin: 16px 0;
+  padding: 13px 0; background: #f4f8f9 }
+.counters div { text-align: center; border-right: 1px solid var(--border); font-size: 14px; color: var(--sub); line-height: 1.4 }
+.counters div:last-child { border: 0 }
+.counters strong { font-size: 23px; font-weight: 600; margin-left: 9px; color: var(--ink); vertical-align: middle }
+.counters #active { color: var(--teal) }
+.counters #fail { color: var(--error) }
+.row { display: grid; grid-template-columns: var(--first) 1fr var(--last); align-items: center; gap: var(--gap); min-height: 32px; font-size: 14px }
+.row small { color: var(--sub); font-size: 13px; white-space: nowrap; text-align: right }
+.ticks { font-size: 12px; color: var(--muted); min-height: 24px }
+.ticks div { display: flex; justify-content: space-between; margin: 0 -4px }
+.ticks > span:last-child { text-align: right }
+.graph { position: relative }
+.grid { position: absolute; inset: 0 calc(var(--last) + var(--gap)) 0 calc(var(--first) + var(--gap));
+  background: linear-gradient(to right, #dce6ea 1px, transparent 1px) 0 0 / calc(100% / 7) 100%; border-right: 1px solid var(--border) }
+#needle { position: absolute; height: 100%; top: 0; width: 1px; background: #153b51; z-index: 1; pointer-events: none }
+#needle:before { content:""; position: absolute; top: 0; left: -3px; border: 3.5px solid transparent; border-top: 6px solid #153b51 }
+.track { position: relative; height: 15px; border-radius: 4px; background: #e9f0f373 }
+.track b { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--wait) }
+.track b.model { background: var(--call) }
+.track b.stop { width: 4px; background: var(--error); top: -4px; bottom: -4px; transform: translateX(-2px) }
+.row small.bad { color: var(--error); font-weight: 600 }
+.row small.busy { color: var(--teal) }
+.scrub { font-size: 13px; gap: 12px; margin: 14px 0; color: var(--sub); white-space: nowrap }
+input { cursor: pointer; margin: 0; min-width: 0; width: 100%; accent-color: var(--teal) }
+input:disabled { cursor: default }
+output { min-width: 62px; color: var(--ink); font-weight: 600; text-align: right }
+.hint { gap: 11px; background: #edf7f5; border-radius: 10px; color: #125a52; padding: 11px 14px; font-size: 14px }
+.hint button { flex-shrink: 0; color: var(--teal); padding: 4px 9px; border-color: #9bcfc7; font-size: 13px }
+[hidden] { display: none !important }
+#result { flex: 1 }
+table { width: 100%; text-align: right; font-size: 14px; border-collapse: collapse; margin-top: 12px }
+th { font-weight: 500; color: var(--sub); font-size: 13px }
+td, th { padding: 9px 0; border-bottom: 1px solid var(--border) }
+td:first-child, th:first-child { text-align: left }
+tr:last-child td { border: 0 }
+details { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 13px }
+summary { color: var(--teal); font-size: 14px; font-weight: 550; cursor: pointer }
+details table { margin-top: 6px }
+details td { padding: 6px 0 }
+tbody tr.here { color: var(--teal); font-weight: 600 }
+.note { margin-top: 10px; color: var(--muted); font-size: 13px }
+@media(max-width:700px) {
+  :root { --first: 51px; --last: 79px; --gap: 9px }
+  main { padding: 17px 12px }
+  .tools, .line { align-items: flex-start; flex-direction: column; gap: 8px }
+  .actions { width: 100% }
+  .actions button { flex: 1 }
+  nav { gap: 6px; margin: 16px 0 9px }
+  nav button { font-size: 14px; padding: 9px 2px; text-align: center }
+  header, #description, p { font-size: 13px }
+  .tools { margin: 10px 0 }
+  .brand { gap: 6px }
+  h1 { margin-top: 18px }
+  section { padding: 15px 13px; border-radius: 14px }
+  .legend { width: 100%; gap: 17px }
+  .counters { margin: 12px 0; padding: 8px 0 }
+  .counters div { display: flex; flex-direction: column; font-size: 13px }
+  .counters strong { margin: 0; font-size: 20px }
+  .row { font-size: 13px; min-height: 30px }
+  .row small { font-size: 12px }
+  .ticks { font-size: 11px; min-height: 21px }
+  .track { height: 13px }
+  .hint { padding: 9px 10px; font-size: 13px; flex-wrap: wrap; gap: 6px }
+  #result { flex-basis: 100% }
+  .scrub { gap: 7px }
+  th, td { font-size: 12px }
+  .wide { display: none }
+}
+@media(max-width:380px) {
+  :root { --gap: 5px; --first: 44px; --last: 71px }
+  nav button, .row, .legend, .counters div { font-size: 12px }
+  .row small, .ticks, td, th { font-size: 11px }
+  .mode { font-size: 10px }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-9l-6 4z"/><path d="M7 9v3m5-6v9m5-6v3"/></svg>第二章 · 大模型对话实验</div>
+    <span class="mode">LLM_MODE=mock</span>
+  </header>
+  <h1>10 个人同时提问，谁在等？</h1>
+  <p>1 个工作进程，连接池上限 10 条。模拟模型正常回答一次约需 1.5 秒。</p>
+  <nav aria-label="选择实验">
+    <button aria-pressed="true"><span>第一轮</span>异步调用</button>
+    <button aria-pressed="false"><span>第二轮</span>共用 3 个名额</button>
+    <button aria-pressed="false"><span>第三轮</span>让 01 超时</button>
+  </nav>
+  <div class="tools">
+    <p id="description"></p>
+    <div class="actions"><button class="main" id="play">运行本轮</button><button id="all">连跑三轮</button></div>
+  </div>
+  <section id="timeline" aria-label="用户请求时间线">
+    <div class="line">
+      <h2 id="heading">第一轮 · 异步调用</h2>
+      <div class="legend"><span class="item">等名额</span><span class="item">调用模型</span><span class="item">超时</span></div>
+    </div>
+    <div class="counters">
+      <div>排队中<strong id="waiting">0</strong></div><div>调用中<strong id="active">0</strong></div>
+      <div>已完成<strong id="ok">0</strong></div><div>超时<strong id="fail">0</strong></div>
+    </div>
+    <div class="row ticks"><span>用户</span><div id="ticks"></div><span>状态 / 用时</span></div>
+    <div class="graph">
+      <div class="grid"><i id="needle" hidden></i></div>
+      <div id="rows"></div>
+    </div>
+    <div class="scrub"><label for="seek" id="seekLabel">回看时间线</label><input type="range" id="seek" min="0" max="1" step="any" value="0" disabled><output id="time" for="seek">0.00 秒</output></div>
+    <div class="hint"><span id="result" aria-live="polite"></span><button id="keyframe" hidden>查看关键时刻</button></div>
+  </section>
+  <section>
+    <h2>三轮结果</h2>
+    <table>
+      <thead><tr><th>轮次</th><th><span class="wide">模型</span>调用峰值</th><th>成功 / 超时</th><th>/ping</th><th>全部返回</th></tr></thead>
+      <tbody id="summary"></tbody>
+    </table>
+    <p class="note">时间从脚本发起提问算起。模型收到第一批提问后，脚本向同一进程发一次 /ping。切换轮次可回看本页的实测记录。</p>
+    <details id="evidence" hidden>
+      <summary id="evidenceTitle">对照后端和模型的时间记录</summary>
+      <p class="note">单位为秒。「开始调用」表示后端准备发出模型请求，「模型收到」表示请求已到达模型接口。「关闭」记录后端确认响应已经关闭的时刻。</p>
+      <table>
+        <thead><tr><th>用户</th><th>进入</th><th>开始调用</th><th>模型收到</th><th class="wide">收到响应头</th><th>关闭</th><th>结束</th></tr></thead>
+        <tbody id="events"></tbody>
+      </table>
+    </details>
+  </section>
+</main>
+<script>
+// 请求的时间来自后端。这里只负责把某一时刻以前的记录画出来。
+const byId = id => document.getElementById(id);
+const tabs = [...document.querySelectorAll('nav button')];
+const names = ['', '第一轮', '第二轮', '第三轮'];
+const titles = ['', '异步调用', '共用 3 个名额', '让 01 超时'];
+const descriptions = [
+  '', '10 个请求都可以直接调用模型。观察它们的等待时间能否重叠。',
+  '每次拿到名额才能调用模型。看看 04 要等到什么时候。',
+  '仍然只有 3 个名额。01 调用模型超时后，谁会用上空出来的名额？'
+];
+const results = new Map();
+let selected = 1, busy = false;
+const seek = byId('seek');
+const tag = user => String(user).padStart(2, '0');
+const sec = seconds => seconds.toFixed(2) + ' 秒';
+const rowNodes = [];
+for (let user = 1; user <= 10; user++) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = '<span>用户 ' + tag(user) + '</span><div class="track"></div><small></small>';
+  rowNodes.push(row);
+  byId('rows').append(row);
+}
+
+// 从记录里找到超时后真正开始调用的下一个人，不预设一定是哪个编号。
+function nextAfterTimeout(r) {
+  const lost = r.turns.find(t => t.status === 504);
+  if (!lost) return null;
+  return r.turns.filter(t => t.started != null && t.started >= lost.ended)
+    .sort((a, b) => a.started - b.started)[0];
+}
+
+function summary() {
+  const current = results.get(selected);
+  byId('evidence').hidden = !current?.done || !!current.error;
+  byId('evidenceTitle').textContent = names[selected] + ' · 对照后端和模型的时间记录';
+  byId('events').replaceChildren();
+  if (current?.done) {
+    for (const t of current.turns) {
+      const row = byId('events').insertRow();
+      row.insertCell().textContent = tag(t.user);
+      for (const key of ['entered','started','received','headers','closed','ended']) {
+        const cell = row.insertCell();
+        if (key === 'headers') cell.className = 'wide';
+        cell.textContent = t[key] == null ? '—' : t[key].toFixed(3);
+      }
+    }
+  }
+  byId('summary').replaceChildren();
+  for (let n = 1; n <= 3; n++) {
+    const r = results.get(n);
+    const row = byId('summary').insertRow();
+    if (n === selected) row.className = 'here';
+    const cells = [names[n], '—', '—', '—', '—'];
+    if (r && !r.error) {
+      const count = status => r.turns.filter(t => t.status === status).length;
+      cells[1] = r.peak;
+      cells[2] = count(200) + ' / ' + count(504);
+      if (r.ping_end != null) cells[3] = ((r.ping_end - r.ping_start) * 1000).toFixed(1) + ' ms';
+      cells[4] = r.done ? sec(r.elapsed) : '运行中';
+    }
+    cells.forEach(text => row.insertCell().textContent = text);
+  }
+}
+
+// 三轮用相同的横轴。若本机耗时超出 7 秒，刻度自动扩展。
+function draw(time) {
+  const r = results.get(selected);
+  const end = r?.elapsed ?? 0;
+  const seen = value => value != null && value <= time;
+  const step = Math.max(1, Math.ceil(end / 7));
+  const percent = t => t / (7 * step) * 100 + '%';
+  const past = r?.done && time < end - 0.00001;
+  byId('ticks').innerHTML = Array.from({length:8}, (_, i) => '<span>' + i*step + 's</span>').join('');
+  byId('needle').hidden = !r || (r.done && !past);
+  byId('needle').style.left = percent(time);
+  seek.disabled = !r?.done || !!r?.error;
+  seek.max = end || 1;
+  seek.value = time;
+  byId('time').textContent = sec(time);
+  byId('seekLabel').textContent = r && !r.done ? '实时进度' : '回看时间线';
+
+  let waiting = 0, active = 0, ok = 0, fail = 0;
+  rowNodes.forEach((row, i) => {
+    const t = r?.turns[i];
+    const track = row.children[1], state = row.children[2];
+    track.replaceChildren();
+    state.className = '';
+    state.textContent = r ? '未进入' : '待运行';
+    if (!t || !seen(t.entered)) return;
+
+    function bar(kind, start, until) {
+      const mark = document.createElement('b');
+      mark.className = kind;
+      mark.style.left = percent(start);
+      if (until != null) mark.style.width = percent(Math.max(0, until - start));
+      track.append(mark);
+    }
+    const until = seen(t.ended) ? t.ended : time;
+    if (selected !== 1) bar('wait', t.entered, Math.min(t.started ?? until, until));
+    if (seen(t.started)) bar('model', t.started, until);
+    if (seen(t.ended)) {
+      const cost = (t.ended - t.entered).toFixed(2) + 's';
+      if (t.status === 200) {
+        ok++;
+        state.textContent = '完成 ' + cost;
+      } else {
+        state.className = 'bad';
+        if (t.status === 504) {
+          fail++;
+          state.textContent = '超时 ' + cost;
+          bar('stop', t.ended);
+        } else state.textContent = '请求失败';
+      }
+    } else if (seen(t.started)) {
+      active++;
+      state.className = 'busy';
+      state.textContent = '调用中';
+    } else {
+      waiting++;
+      state.textContent = '排队中';
+    }
+  });
+  for (const [id, value] of Object.entries({waiting, active, ok, fail})) byId(id).textContent = value;
+  const key = byId('keyframe');
+  key.hidden = !r?.done || !!r?.error;
+  key.textContent = past ? '回到结果' : selected === 3 ? '回看超时后' : '回看第一批';
+  let line = '点击「运行本轮」，每一行代表一个真实的 /chat 请求。';
+  if (r?.error) line = r.error;
+  else if (r) {
+    const next = nextAfterTimeout(r);
+    const first = r.turns[0];
+    const fourth = r.turns[3];
+    const received = r.turns.filter(t => seen(t.received)).length;
+    if (next && seen(next.started) && first.status === 504 && first.closed != null) {
+      line = '01 的响应在 ' + sec(first.closed) + '关闭，用户 ' + tag(next.user) +
+        ' 在 ' + sec(next.started) + '开始调用模型。';
+    } else if (selected === 2 && fourth?.started != null && seen(fourth.ended)) {
+      line = '04 等名额用了 ' + sec(fourth.started - fourth.entered) +
+        '，调用模型用了 ' + sec(fourth.ended - fourth.started) + '。';
+    } else if (r.done && !past) {
+      const ping = r.ping_end == null ? '' : '，/ping 用了 ' +
+        ((r.ping_end - r.ping_start) * 1000).toFixed(1) + ' 毫秒';
+      line = '调用峰值为 ' + r.peak + '，全部返回用了 ' + sec(end) + ping + '。';
+    } else {
+      line = '后端已收到 ' + r.turns.filter(t => seen(t.entered)).length +
+        ' 个提问，模型已收到 ' + received + ' 个。';
+    }
+  }
+  byId('result').textContent = line;
+}
+
+function select(n) {
+  selected = n;
+  tabs.forEach((tab, i) => {
+    tab.setAttribute('aria-pressed', i + 1 === n);
+    tab.disabled = busy;
+  });
+  byId('play').disabled = byId('all').disabled = busy;
+  byId('play').textContent = busy ? '运行中…' : results.has(n) ? '重跑本轮' : '运行本轮';
+  byId('description').textContent = descriptions[n];
+  byId('heading').textContent = names[n] + ' · ' + titles[n];
+  draw(results.get(n)?.elapsed ?? 0);
+  summary();
+}
+tabs.forEach((tab, i) => tab.onclick = () => select(i + 1));
+seek.oninput = () => draw(Number(seek.value));
+byId('keyframe').onclick = () => {
+  const r = results.get(selected);
+  const next = nextAfterTimeout(r);
+  const after = next?.started ?? r.ping_end ?? 0;
+  draw(Number(seek.value) < r.elapsed - 0.00001 ? r.elapsed : Math.min(r.elapsed, after + 0.25));
+};
+
+async function request(path, method = 'GET') {
+  const response = await fetch(path, {method, cache:'no-store'});
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || '服务异常，请重试');
+  return data;
+}
+
+// 等上一轮客户端全部收到回复后，再启动下一轮。
+async function run(numbers) {
+  if (busy) return;
+  busy = true;
+  let error = '';
+  try {
+    for (const n of numbers) {
+      select(n);
+      let data = await request('/runs/' + n, 'POST');
+      while (true) {
+        if (data.number !== n) throw new Error('实验已切换，请重新运行。');
+        results.set(n, data);
+        draw(data.elapsed);
+        summary();
+        if (data.error) throw new Error(data.error);
+        if (data.done) break;
+        await new Promise(resolve => setTimeout(resolve, 100));
+        data = await request('/state');
+      }
+    }
+  } catch (e) {
+    error = '无法获取本轮结果。' + e.message;
+    if (!results.get(selected)?.done) results.delete(selected);
+  } finally {
+    busy = false;
+    select(selected);
+    if (error) byId('result').textContent = error;
+  }
+}
+byId('play').onclick = () => run([selected]);
+byId('all').onclick = () => run([1, 2, 3]);
+select(1);
+</script>
+</body>
+</html>
