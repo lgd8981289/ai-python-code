@@ -644,6 +644,24 @@ dialog form {
   width: 100%
 }
 
+#timing .row {
+  margin-top: 10px;
+  flex-wrap: wrap;
+  gap: 10px 16px
+}
+
+#timing label {
+  display: flex;
+  align-items: center;
+  gap: 5px
+}
+
+#timing input[type=number] {
+  width: 76px;
+  padding: 6px 8px;
+  color: var(--ink)
+}
+
 #library {
   width: 86px;
   padding: 4px;
@@ -818,9 +836,15 @@ aside{overflow:auto}
 <label><input type="checkbox" id="cache"> 允许缓存</label></div>
 <div class="actions"><label for="fault">模拟条件</label>
 <select id="fault"><option value="none">正常回答</option><option value="500">主模型接单前拒绝 · 500</option><option value="interrupt">第一句后中断</option><option value="429">主模型限流 · 429</option><option value="no_usage">完整回答但缺用量</option><option value="audit">暂停投递审计</option></select></div>
-<details id="timing"><summary>调整等待时间</summary><div class="actions">
+<details id="timing"><summary>调整等待时间</summary>
+<div class="row">
+<label><input id="byChar" type="checkbox"> 逐字发送</label>
 <label>首段 <input id="ttft" type="number" min="0" max="8000" value="400"> ms</label>
-<label>间隔 <input id="gap" type="number" min="0" max="8000" value="900"> ms</label></div></details>
+<label id="chunkTiming">间隔 <input id="gap" type="number" min="0" max="8000" value="900"> ms</label>
+<label id="charTiming" hidden>每字间隔 <input id="charGap" type="number" required min="1" max="8000" value="200"> ms</label>
+</div>
+<p class="sub" id="charHint" hidden>模拟模型每次发一个字，浏览器收到就显示。演示时不使用缓存。</p>
+</details>
 <details id="access"><summary id="sessionInfo">应用凭据</summary><div class="actions"><input id="appKey" type="password" placeholder="应用密钥，留空沿用"><input id="memberKey" type="password" placeholder="成员密钥，留空取消"><button data-cmd="bind">使用凭据</button></div></details>
 <div class="answer" id="answer">回复草稿会显示在这里。</div>
 <div id="time" class="sub">发起、首段和结束时间由浏览器记录。</div>
@@ -1564,9 +1588,24 @@ function clearChat() {
   $('answer').textContent = '回复草稿会显示在这里。';
   $('time').textContent = '';
 }
+// 两种间隔分别保存。逐字演示需要请求模拟模型，命中缓存会一次返回整段回答。
+function setByChar(enabled) {
+  $('byChar').checked = enabled;
+  $('chunkTiming').hidden = enabled;
+  $('charTiming').hidden = $('charHint').hidden = !enabled;
+  $('cache').disabled = enabled;
+  if (enabled) $('cache').checked = false;
+}
+$('byChar').onchange = () => setByChar($('byChar').checked);
 async function run(repeat) {
   if (controller) return;
   notice('');
+  const byChar = !live && $('byChar').checked;
+  if (!repeat && byChar && !$('charGap').checkValidity()) {
+    $('timing').open = true;
+    $('charGap').reportValidity();
+    return;
+  }
   if (live && !confirm('本次请求可能把问题与检索资料发送给外部服务并产生费用。确认继续吗？')) return;
   if (!repeat) previous = {
     key: crypto.randomUUID(),
@@ -1582,7 +1621,9 @@ async function run(repeat) {
       use_cache: $('cache').checked,
       mock_fault: $('fault').value,
       mock_ttft_ms: Number($('ttft').value),
-      mock_chunk_ms: Number($('gap').value)
+      // 只把当前模式的间隔交给模拟模型，浏览器始终按收到的正文更新。
+      mock_chunk_ms: byChar ? undefined : Number($('gap').value),
+      mock_char_ms: byChar ? $('charGap').valueAsNumber : undefined
     }
   };
   if (!previous) return;
@@ -1693,6 +1734,7 @@ async function action(cmd, element) {
   }
   if (kind === 'fault') {
     tab = 1;
+    setByChar(false);
     $('fault').value = id === 'slow' ? 'none' : id;
     $('gap').value = id === 'slow' ? 6000 : 900;
     $('timing').open = id === 'slow';
@@ -1849,6 +1891,8 @@ async function action(cmd, element) {
     await refresh()
   }
   if (kind === 'reset') {
+    setByChar(false);
+    $('charGap').value = $('charGap').defaultValue;
     $('fault').value = 'none';
     $('gap').value = 900;
     $('ttft').value = 400;

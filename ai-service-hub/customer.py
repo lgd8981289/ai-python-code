@@ -31,8 +31,10 @@ def ask(client: httpx.Client, fault: str) -> None:
         # 按业务编号查账。同一操作重发沿用编号，每次入站请求另有自己的请求编号。
         rid = response.headers["X-Operation-ID"]
         print(f"业务编号 {rid}")
+        print(f"\n临时的 Content-Type: {response.headers['content-type']}")
         # 逐行读 SSE。空行和保活注释不以 data: 开头，直接跳过。
         for line in response.iter_lines():
+            print(f"\n临时的 line: {line}", flush=True)
             if not line.startswith("data:"):
                 continue
             # 去掉 data: 前缀；[DONE] 是正常结束标记，break 直接跳出这个 for。

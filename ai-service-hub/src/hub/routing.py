@@ -20,7 +20,7 @@ from hub import billing, leases, profiles
 from hub.db import Row, Stores, rows
 from hub.govern import FAQ
 
-# Mock 每次最多报告 128 个用量单位，分两段发完。
+# Mock 每次最多报告 128 个用量单位。
 MAX_TOKENS = 128
 
 
@@ -50,6 +50,8 @@ class Chat(BaseModel):
     mock_fault: Literal["none", "500", "429", "interrupt", "audit", "no_usage"] = "none"
     mock_ttft_ms: int = Field(default=400, ge=0, le=8000)
     mock_chunk_ms: int = Field(default=900, ge=0, le=8000)
+    # 不传就按原来的两段发送。控制台勾选「逐字发送」时传入每字间隔。
+    mock_char_ms: int | None = Field(default=None, strict=True, ge=1, le=8000)
 
 
 # 两个上游共用固定测试语料，故障只施加在主模型上。
@@ -131,18 +133,25 @@ def model_server(db: Stores) -> FastAPI:
             # 其他问题给一个通用的本地模拟回答。
             elif "E17" not in body["messages"][-1]["content"]:
                 first, second = "已收到这条消息。", "当前为本地模拟回答。"
+            # 首次发送只等首段时间。逐字模式下，跨句也只等一次字间隔。
+            char_ms = body.get("mock_char_ms")
+            gap_ms = body["mock_chunk_ms"] if char_ms is None else char_ms
+            wait_ms = body["mock_ttft_ms"]
             tokens = 0
             try:
-                # 首段前等 mock_ttft_ms，此时记 18 个 Token；两段发完记 32。
-                await asyncio.sleep(body["mock_ttft_ms"] / 1000)
-                tokens = 18
-                yield text_event(first)
-                await asyncio.sleep(body["mock_chunk_ms"] / 1000)
-                # interrupt 只发第一段就返回，不发 usage 也不发 [DONE]。
-                if fault == "interrupt":
-                    return
-                tokens = 32
-                yield text_event(second)
+                # 模拟用量仍按原来的两段计算，不把一个字当成一个 Token。
+                for text, usage in ((first, 18), (second, 32)):
+                    # 遍历字符串时，每个字符单独发一条 SSE，包括换行和空格。
+                    pieces = (text,) if char_ms is None else text
+                    for piece in pieces:
+                        await asyncio.sleep(wait_ms / 1000)
+                        tokens = usage
+                        yield text_event(piece)
+                        wait_ms = gap_ms
+                    # 「第一句后中断」要发完第一句，再模拟上游断流。
+                    if fault == "interrupt":
+                        await asyncio.sleep(gap_ms / 1000)
+                        return
                 # no_usage 省略用量事件，但回答本身完整，用来演示待核对。
                 if fault != "no_usage":
                     yield event(

@@ -84,21 +84,23 @@ class Operation:
         # 应用授权列表决定可用模型，不在列表里直接 403。
         if body.model not in self.app["routes"].split(","):
             raise HTTPException(403, "应用无权使用该模型")
-        # real 模式不接受任何实验故障参数。
-        if profiles.live() and body.mock_fault != "none":
-            raise HTTPException(422, "真实模式不接受实验故障")
+        # 逐字发送和故障注入都由本地模拟模型实现。
+        if profiles.live():
+            if body.mock_fault != "none":
+                raise HTTPException(422, "真实模式不接受实验故障")
+            if body.mock_char_ms is not None:
+                raise HTTPException(422, "逐字发送只用于模拟模型")
         item = self.item
         tenant = item["tenant"]
         item["question"] = body.messages[-1].content
         if bool(body.run_id) != bool(body.step):
             raise HTTPException(422, "任务编号和步骤名须同时指定")
-        # 带任务的请求把 run_id 和步骤算进摘要；旧请求排除这两项，保持原幂等结果。
+        # 不把未启用的逐字间隔、空任务字段算进摘要，保持旧请求的幂等结果。
         if body.run_id:
             item.update(run_id=body.run_id, step=body.step)
-            payload = body.model_dump()
-        else:
-            # 保持旧请求的幂等摘要不变。
-            payload = body.model_dump(exclude={"run_id", "step"})
+        payload = body.model_dump(
+            exclude_none=True, exclude=None if body.run_id else {"run_id", "step"}
+        )
         # 幂等指纹含应用、成员和完整请求体：换应用、换人或换内容都会冲突。
         fingerprint = digest(encode([self.app["app"], item["actor"], payload]))
         if body.knowledge:

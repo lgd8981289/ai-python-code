@@ -9,6 +9,7 @@ import httpx
 import pytest
 
 import showcase
+from ai_hub.mock import FIRST, SECOND
 from hub import billing, knowledge, leases
 from hub.db import Row, one, rows, stores
 from hub.routing import Chat, Router
@@ -130,6 +131,47 @@ def test_route_and_replay() -> None:
                 await billing.reconcile_pending(db)
                 final = await trace(user, half)
                 assert final["cost"] == 18 and final["usage_source"] == "receipt"
+
+    asyncio.run(check())
+
+
+# 从网关响应逐条取正文，验证拆字发生在浏览器收到消息之前。
+@isolated
+def test_character_stream() -> None:
+    def pieces(response: httpx.Response) -> list[str]:
+        result: list[str] = []
+        for line in response.raise_for_status().text.splitlines():
+            if line.startswith("data: {"):
+                for choice in json.loads(line[6:]).get("choices", []):
+                    if "content" in choice["delta"]:
+                        result.append(choice["delta"]["content"])
+        return result
+
+    async def check() -> None:
+        async with (
+            platform_server() as url,
+            httpx.AsyncClient(base_url=url, trust_env=False) as user,
+        ):
+            normal = await user.post(PATH, headers=headers(), json=ask(stream=True))
+            assert pieces(normal) == [FIRST, SECOND]
+            # 逐字发送保留所有空格和换行，记账用量不随消息条数变化。
+            body = ask(stream=True, mock_char_ms=2)
+            slow = await user.post(PATH, headers=headers(), json=body)
+            assert pieces(slow) == list(FIRST + SECOND)
+            assert slow.text.endswith("data: [DONE]\n\n")
+            item = await trace(user, slow)
+            assert item["tokens"] == 32 and item["answer"] == FIRST + SECOND
+
+            # 「第一句后中断」仍要把整句发完，不能只发第一个字。
+            half = await user.post(
+                PATH, headers=headers(), json=body | {"mock_fault": "interrupt"}
+            )
+            assert pieces(half) == list(FIRST)
+            assert "[DONE]" not in half.text and "upstream_error" in half.text
+            # 中断后按模拟供应商的回执核对，释放这笔测试预留的额度。
+            async with stores() as db:
+                await billing.reconcile_pending(db)
+            assert (await trace(user, half))["cost"] == 18
 
     asyncio.run(check())
 
@@ -696,6 +738,11 @@ def test_real_wire_offline(monkeypatch: pytest.MonkeyPatch) -> None:
                     ],
                 )
                 (await client.post("/lab/routes", json=route)).raise_for_status()
+                # 真实模式下不能启用模拟发字，校验失败前没有发起供应商请求。
+                invalid = await client.post(
+                    PATH, headers=cred, json=ask(mock_char_ms=200)
+                )
+                assert invalid.status_code == 422 and not seen
                 # 演示应用 support 没有 real 模式密钥，访问被 403。
                 assert (
                     await client.post(PATH, headers=headers(), json=ask())

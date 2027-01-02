@@ -63,6 +63,36 @@ with sync_playwright() as p:
         t.click("#generate")
         expect(t.locator(".source")).to_have_count(2)
         print("二次确认与复合问答通过", flush=True)
+        # 控制台默认按段发送。切到逐字模式后，第一句话没写完时就能停止。
+        t.goto(base + "/console")
+        t.wait_for_selector("#model option", state="attached")
+        t.uncheck("#knowledge")
+        t.click("#timing summary")
+        expect(t.locator("#byChar")).not_to_be_checked()
+        t.fill("#gap", "750")
+        t.check("#byChar")
+        expect(t.locator("#charGap")).to_have_value("200")
+        expect(t.locator("#gap")).to_be_hidden()
+        expect(t.locator("#cache")).to_be_disabled()
+        with t.expect_request("**/v1/chat/completions") as sent:
+            t.click("#send")
+        assert sent.value.post_data_json["mock_char_ms"] == 200
+        expect(t.locator("#answer")).to_have_text(re.compile(r"^您[^？]{0,10}$"))
+        t.click("#stop")
+        expect(t.locator("#time")).to_contain_text("已停止")
+        expect(t.locator("#send")).to_be_enabled()
+        # 改动每字间隔后重新提问，检查发往网关的参数和两句完整的回答。
+        t.fill("#charGap", "30")
+        with t.expect_request("**/v1/chat/completions") as sent:
+            t.click("#send")
+        assert sent.value.post_data_json["mock_char_ms"] == 30
+        expect(t.locator("#time")).to_contain_text("完成")
+        expect(t.locator("#answer")).to_contain_text("照片发给我。")
+        t.uncheck("#byChar")
+        expect(t.locator("#gap")).to_have_value("750")
+        expect(t.locator("#cache")).to_be_enabled()
+        ok()
+        print("逐字发送、停止与间隔切换通过", flush=True)
         # 控制台 Agent 任务：正常执行、预算不足、运行中取消。
         t.goto(base + "/console#runs")
         t.wait_for_selector("#runBudget")
